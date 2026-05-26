@@ -1,0 +1,19 @@
+# Visual Studio
+.vs/
+Debug/
+Release/
+x64/
+*.user
+*.suo
+
+# 编译输出
+*.exe
+*.obj
+*.pdb
+*.ilk
+
+# 数据库备份文件（可选）
+backup.sql
+
+# 其他
+*.log

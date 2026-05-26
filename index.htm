@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园一卡通管理系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/zh.js"></script>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            font-family: 'Segoe UI',sans-serif;
+            background: #eef2f7;
+            margin: 0;
+            padding: 20px
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            overflow: hidden
+        }
+
+        .header {
+            background: linear-gradient(135deg,#1e3c72,#2b4c8c);
+            color: #fff;
+            padding: 20px 30px;
+            font-size: 26px;
+            font-weight: bold
+        }
+
+        .login-page, .main-page {
+            padding: 30px
+        }
+
+        .login-card {
+            max-width: 400px;
+            margin: 40px auto;
+            background: #f9fafc;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1)
+        }
+
+            .login-card input, .login-card button {
+                width: 100%;
+                margin: 12px 0;
+                padding: 12px;
+                border-radius: 8px;
+                border: 1px solid #ccc
+            }
+
+        button {
+            background: #2b4c8c;
+            color: #fff;
+            cursor: pointer;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px
+        }
+
+            button:hover {
+                background: #1e3c72
+            }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e6edf4;
+            padding-bottom: 15px
+        }
+
+            .toolbar button {
+                background: #f0f4f9;
+                color: #2c3e66;
+                padding: 8px 20px
+            }
+
+        .module {
+            display: none
+        }
+
+            .module.active {
+                display: block
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+            vertical-align: top
+        }
+
+        th {
+            background: #eef2f7
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-bottom: 20px
+        }
+
+        input, select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #ccc
+        }
+
+        .error {
+            color: #d9534f
+        }
+
+        .success {
+            color: #28a745
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px
+        }
+
+        .card {
+            background: #f9fafc;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05)
+        }
+
+        .product-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+            padding: 8px 0
+        }
+
+        .inline-form {
+            background: #f0f4f9;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">🎓 校园一卡通管理系统</div>
+        <div id="loginPage" class="login-page">
+            <div class="login-card">
+                <h3>管理员登录</h3>
+                <input type="text" id="username" placeholder="用户名" value="admin">
+                <input type="password" id="password" placeholder="密码" value="123456">
+                <button id="loginBtn">登 录</button>
+                <div id="loginError" class="error"></div>
+            </div>
+        </div>
+        <div id="mainPage" class="main-page" style="display:none;">
+            <div class="toolbar">
+                <button data-module="userManage">用户管理</button>
+                <button data-module="recharge">充值</button>
+                <button data-module="consume">消费</button>
+                <button data-module="productConsume">商品消费</button>
+                <button data-module="cardManage">挂失/解挂/补卡</button>
+                <button data-module="billQuery">账单查询</button>
+                <button data-module="logQuery">日志查询</button>
+                <button data-module="statistics">统计报表</button>
+                <button data-module="config">系统配置</button>
+                <button data-module="backup">备份恢复</button>
+            </div>
+            <div id="moduleUserManage" class="module"></div>
+            <div id="moduleRecharge" class="module"></div>
+            <div id="moduleConsume" class="module"></div>
+            <div id="moduleProductConsume" class="module"></div>
+            <div id="moduleCardManage" class="module"></div>
+            <div id="moduleBillQuery" class="module"></div>
+            <div id="moduleLogQuery" class="module"></div>
+            <div id="moduleStatistics" class="module"></div>
+            <div id="moduleConfig" class="module"></div>
+            <div id="moduleBackup" class="module"></div>
+        </div>
+    </div>
+    <script>
+        const API='http://localhost:8080';
+        let currentUser='';
+
+        function initDatePickers(){
+        flatpickr(".datepicker",{locale:"zh",dateFormat:"Y-m-d",allowInput:true});
+        flatpickr(".datetimepicker",{locale:"zh",dateFormat:"Y-m-d H:i:S",enableTime:true,time_24hr:true,allowInput:true});
+        }
+        async function apiFetch(url,options={}){
+        const headers={'Content-Type':'application/json', ...(options.headers||{})};
+        const res=await fetch(API+url,{...options,headers});
+        if(!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+        }
+        document.getElementById('loginBtn').onclick=async()=>{
+        const username=document.getElementById('username').value;
+        const password=document.getElementById('password').value;
+        try{
+        const data=await apiFetch('/api/login',{method:'POST',body:JSON.stringify({username,password})});
+        if(data.error){document.getElementById('loginError').innerText=data.error;return;}
+        currentUser=username;
+        document.getElementById('loginPage').style.display='none';
+        document.getElementById('mainPage').style.display='block';
+        document.querySelectorAll('.toolbar button').forEach(btn=>{
+        btn.onclick=()=>showModule(btn.getAttribute('data-module'));
+        });
+        showModule('userManage');
+        initDatePickers();
+        }catch(err){document.getElementById('loginError').innerText='后端连接失败';}
+        };
+        async function showModule(moduleId){
+        document.querySelectorAll('.module').forEach(m=>m.classList.remove('active'));
+        const target=document.getElementById(`module${moduleId.charAt(0).toUpperCase()+moduleId.slice(1)}`);
+        if(target) target.classList.add('active');
+        if(moduleId==='userManage') await loadUserManage();
+        else if(moduleId==='recharge') await loadRecharge();
+        else if(moduleId==='consume') await loadConsume();
+        else if(moduleId==='productConsume') await loadProductConsume();
+        else if(moduleId==='cardManage') await loadCardManage();
+        else if(moduleId==='billQuery') await loadBillQuery();
+        else if(moduleId==='logQuery') await loadLogQuery();
+        else if(moduleId==='statistics') await loadStatistics();
+        else if(moduleId==='config') await loadConfig();
+        else if(moduleId==='backup') await loadBackup();
+        initDatePickers();
+        }
+        async function loadUserManage(){
+        const users=await apiFetch('/api/users');
+        let html='<h3>用户列表</h3><table border="1"><thead><tr><th>卡号</th><th>姓名</th><th>学号</th><th>院系</th><th>电话</th><th>余额</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+        if(users.length===0) html+='<tr><td colspan="8">暂无数据</td></tr>';
+        else users.forEach(u=>{
+        let statusText=u.status==0?'正常':(u.status==1?'挂失':(u.status==2?'注销':'异常'));
+        html+=`<tr>
+        <td>${u.cardNo}</td><td>${u.name}</td><td>${u.stuId}</td><td>${u.department}</td>
+        <td>${u.phone}</td><td>${u.balance}</td><td>${statusText}</td>
+        <td><button onclick="editUser('${u.cardNo}')">编辑</button> <button onclick="deleteUser('${u.cardNo}')">删除</button></td>
+        </tr>`;
+        });
+        html+='</tbody></table>';
+        html+=`<div class="inline-form"><h4>新增用户</h4>
+        <input id="newCard" placeholder="卡号"> <input id="newName" placeholder="姓名"> <input id="newStuId" placeholder="学号">
+        <input id="newDept" placeholder="院系"> <input id="newPhone" placeholder="电话"> <input id="newBalance" placeholder="初始余额" value="0">
+        <select id="newStatus"><option value="0">正常</option><option value="1">挂失</option><option value="2">注销</option><option value="3">异常</option></select>
+        <button onclick="addUser()">提交</button><div id="addUserResult"></div></div>`;
+        document.getElementById('moduleUserManage').innerHTML=html;
+        }
+        window.editUser=async function(cardNo){
+        let newName=prompt('新姓名');
+        if(newName){
+        let res=await apiFetch(`/api/users/${cardNo}`,{method:'PUT',body:JSON.stringify({name:newName,operator:currentUser})});
+        alert(res.message||res.error);
+        if(!res.error) loadUserManage();
+        }
+        };
+        window.deleteUser=async function(cardNo){
+        if(confirm('确定删除？')){
+        let res=await apiFetch(`/api/users/${cardNo}`,{method:'DELETE',body:JSON.stringify({operator:currentUser})});
+        alert(res.message||res.error);
+        if(!res.error) loadUserManage();
+        }
+        };
+        window.addUser=async function(){
+        let data={
+        cardNo:document.getElementById('newCard').value,
+        name:document.getElementById('newName').value,
+        stuId:document.getElementById('newStuId').value,
+        department:document.getElementById('newDept').value,
+        phone:document.getElementById('newPhone').value,
+        balance:parseFloat(document.getElementById('newBalance').value)||0,
+        status:parseInt(document.getElementById('newStatus').value),
+        operator:currentUser
+        };
+        let res=await apiFetch('/api/users',{method:'POST',body:JSON.stringify(data)});
+        document.getElementById('addUserResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        if(!res.error) loadUserManage();
+        };
+        async function loadRecharge(){
+        document.getElementById('moduleRecharge').innerHTML=`<h3>充值</h3><div class="flex-row"><input id="rechargeCard" placeholder="卡号"><input id="rechargeAmount" placeholder="金额" type="number" step="0.01"><button onclick="doRecharge()">充值</button></div><div id="rechargeResult"></div>`;
+        }
+        window.doRecharge=async function(){
+        let cardNo=document.getElementById('rechargeCard').value;
+        let amount=parseFloat(document.getElementById('rechargeAmount').value);
+        if(!cardNo||isNaN(amount)){alert('请填写卡号和金额');return;}
+        let res=await apiFetch('/api/recharge',{method:'POST',body:JSON.stringify({cardNo,amount,operator:currentUser})});
+        document.getElementById('rechargeResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error} ${res.newBalance?'新余额:'+res.newBalance:''}</div>`;
+        };
+        async function loadConsume(){
+        let merchants=await apiFetch('/api/merchants');
+        let opts='<option value="">请选择商户</option>';
+        merchants.forEach(m=>opts+=`<option value="${m.name}">${m.name}</option>`);
+        document.getElementById('moduleConsume').innerHTML=`<h3>消费</h3><div class="flex-row"><input id="consumeCard" placeholder="卡号"><select id="consumeMerchant">${opts}</select><input id="consumeAmount" placeholder="金额" type="number" step="0.01"><button onclick="doConsume()">消费</button></div><div id="consumeResult"></div>`;
+        }
+        window.doConsume=async function(){
+        let cardNo=document.getElementById('consumeCard').value;
+        let merchant=document.getElementById('consumeMerchant').value;
+        let amount=parseFloat(document.getElementById('consumeAmount').value);
+        if(!cardNo||!merchant||isNaN(amount)){alert('请填写完整');return;}
+        let res=await apiFetch('/api/consume',{method:'POST',body:JSON.stringify({cardNo,amount,merchant,operator:currentUser})});
+        document.getElementById('consumeResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error} ${res.newBalance?'新余额:'+res.newBalance:''}</div>`;
+        };
+        async function loadProductConsume(){
+        let merchants=await apiFetch('/api/merchants');
+        let html=`<h3>商品消费</h3><div class="flex-row"><select id="productMerchant"><option value="">选择商户</option>`;
+        merchants.forEach(m=>html+=`<option value="${m.name}">${m.name}</option>`);
+        html+=`</select><button onclick="loadProducts()">加载商品</button></div><div id="productsList"></div><div id="productResult"></div>`;
+        document.getElementById('moduleProductConsume').innerHTML=html;
+        }
+        window.loadProducts=async function(){
+        let merchant=document.getElementById('productMerchant').value;
+        if(!merchant){alert('请选择商户');return;}
+        let products=await apiFetch(`/api/products?merchant=${encodeURIComponent(merchant)}`);
+        let listHtml='<div class="card"><h4>商品列表</h4>';
+        products.forEach(p=>{
+        listHtml+=`<div class="product-item"><span>${p.name} - ¥${p.price}</span><button onclick="quickConsume('${merchant}',${p.price})">购买</button></div>`;
+        });
+        listHtml+=`</div><div class="flex-row"><input id="customCard" placeholder="卡号"><input id="customAmount" placeholder="自定义金额" type="number" step="0.01"><button onclick="customConsume('${merchant}')">自定义消费</button></div>`;
+        document.getElementById('productsList').innerHTML=listHtml;
+        };
+        window.quickConsume=async function(merchant,amount){
+        let cardNo=document.getElementById('customCard').value;
+        if(!cardNo){alert('请输入卡号');return;}
+        let res=await apiFetch('/api/consume',{method:'POST',body:JSON.stringify({cardNo,amount,merchant,operator:currentUser})});
+        document.getElementById('productResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        };
+        window.customConsume=async function(merchant){
+        let cardNo=document.getElementById('customCard').value;
+        let amount=parseFloat(document.getElementById('customAmount').value);
+        if(!cardNo||isNaN(amount)){alert('请填写卡号和金额');return;}
+        let res=await apiFetch('/api/consume',{method:'POST',body:JSON.stringify({cardNo,amount,merchant,operator:currentUser})});
+        document.getElementById('productResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        };
+        async function loadCardManage(){
+        let html=`<h3>卡片管理</h3><div class="grid-2"><div class="card"><h4>挂失</h4><input id="lossCard" placeholder="卡号"><button onclick="doLoss()">挂失</button><div id="lossResult"></div></div>
+        <div class="card"><h4>解挂</h4><input id="unlossCard" placeholder="卡号"><button onclick="doUnloss()">解挂</button><div id="unlossResult"></div></div>
+        <div class="card"><h4>补卡</h4><input id="oldCard" placeholder="旧卡号"><input id="newCard" placeholder="新卡号"><button onclick="doReissue()">补卡</button><div id="reissueResult"></div></div></div>
+        <h4>挂失/解挂/补卡记录</h4><div id="cardEventsList"></div>`;
+        document.getElementById('moduleCardManage').innerHTML=html;
+        await loadCardEvents();
+        }
+        window.doLoss=async function(){
+        let cardNo=document.getElementById('lossCard').value;
+        if(!cardNo){alert('请输入卡号');return;}
+        let res=await apiFetch('/api/loss',{method:'POST',body:JSON.stringify({cardNo,operator:currentUser})});
+        document.getElementById('lossResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        if(!res.error) loadCardEvents();
+        };
+        window.doUnloss=async function(){
+        let cardNo=document.getElementById('unlossCard').value;
+        if(!cardNo){alert('请输入卡号');return;}
+        let res=await apiFetch('/api/unloss',{method:'POST',body:JSON.stringify({cardNo,operator:currentUser})});
+        document.getElementById('unlossResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        if(!res.error) loadCardEvents();
+        };
+        window.doReissue=async function(){
+        let oldCardNo=document.getElementById('oldCard').value;
+        let newCardNo=document.getElementById('newCard').value;
+        if(!oldCardNo||!newCardNo){alert('请填写新旧卡号');return;}
+        let res=await apiFetch('/api/reissue',{method:'POST',body:JSON.stringify({oldCardNo,newCardNo,operator:currentUser})});
+        document.getElementById('reissueResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        if(!res.error) loadCardEvents();
+        };
+        async function loadCardEvents(){
+        let events=await apiFetch('/api/card_events');
+        let html='<table border="1"><thead><tr><th>卡号</th><th>事件类型</th><th>新卡号</th><th>操作人</th><th>时间</th></tr></thead><tbody>';
+        events.forEach(e=>{
+        html+=`<tr><td>${e.cardNo}</td><td>${e.eventType}</td><td>${e.newCardNo||''}</td><td>${e.operator}</td><td>${e.time}</td></tr>`;
+        });
+        html+='</tbody></table>';
+        document.getElementById('cardEventsList').innerHTML=html;
+        }
+        async function loadBillQuery(){
+        let merchants=await apiFetch('/api/merchants');
+        let opts='<option value="">全部</option>';
+        merchants.forEach(m=>opts+=`<option value="${m.name}">${m.name}</option>`);
+        let html=`<h3>账单查询</h3><div class="flex-row"><input id="billCard" placeholder="卡号"><select id="billMerchant">${opts}</select><input id="billStart" class="datepicker" placeholder="开始日期"><input id="billEnd" class="datepicker" placeholder="结束日期"><select id="billType"><option value="">全部</option><option value="recharge">充值</option><option value="consume">消费</option></select><button onclick="searchBills()">查询</button></div><div id="billResult"></div>`;
+        document.getElementById('moduleBillQuery').innerHTML=html;
+        initDatePickers();
+        }
+        window.searchBills=async function(){
+        let params=new URLSearchParams({
+        cardNo:document.getElementById('billCard').value,
+        merchant:document.getElementById('billMerchant').value,
+        start:document.getElementById('billStart').value,
+        end:document.getElementById('billEnd').value,
+        type:document.getElementById('billType').value
+        });
+        let bills=await apiFetch(`/api/bills?${params.toString()}`);
+        let html='<table border="1"><thead><tr><th>卡号</th><th>姓名</th><th>类型</th><th>金额</th><th>商户</th><th>时间</th><th>操作员</th></tr></thead><tbody>';
+        if(bills.length===0) html+='<tr><td colspan="7">暂无数据</td></tr>';
+        else bills.forEach(b=>{
+        html+=`<tr><td>${b.cardNo}</td><td>${b.name}</td><td>${b.type}</td><td>${b.amount}</td><td>${b.merchant}</td><td>${b.time}</td><td>${b.operator}</td></tr>`;
+        });
+        html+='</tbody></table>';
+        document.getElementById('billResult').innerHTML=html;
+        };
+        async function loadLogQuery(){
+        let html=`<h3>操作日志</h3><div class="flex-row"><input id="logOperator" placeholder="操作人"><input id="logStart" class="datetimepicker" placeholder="开始时间"><input id="logEnd" class="datetimepicker" placeholder="结束时间"><input id="logKeyword" placeholder="关键词"><button onclick="searchLogs()">查询</button><button onclick="exportLogs()">导出CSV</button></div><div id="logResult"></div>`;
+        document.getElementById('moduleLogQuery').innerHTML=html;
+        initDatePickers();
+        }
+        window.searchLogs=async function(){
+        let params=new URLSearchParams({
+        operator:document.getElementById('logOperator').value,
+        start:document.getElementById('logStart').value,
+        end:document.getElementById('logEnd').value,
+        keyword:document.getElementById('logKeyword').value
+        });
+        let logs=await apiFetch(`/api/logs?${params.toString()}`);
+        let html='<table border="1"><thead><tr><th>操作内容</th><th>操作人</th><th>时间</th></tr></thead><tbody>';
+        if(logs.length===0) html+='<tr><td colspan="3">暂无日志</td></tr>';
+        else logs.forEach(l=>{
+        html+=`<tr><td>${l.action}</td><td>${l.operator}</td><td>${l.time}</td></tr>`;
+        });
+        html+='</tbody></table>';
+        document.getElementById('logResult').innerHTML=html;
+        };
+        window.exportLogs=function(){
+        let params=new URLSearchParams({
+        operator:document.getElementById('logOperator').value,
+        start:document.getElementById('logStart').value,
+        end:document.getElementById('logEnd').value,
+        keyword:document.getElementById('logKeyword').value
+        });
+        window.open(`${API}/api/logs/export?${params.toString()}`);
+        };
+        async function loadStatistics(){
+        let stats=await apiFetch('/api/card_stats');
+        let inactive=await apiFetch('/api/inactive_cards');
+        let top=await apiFetch('/api/top_merchants?limit=5');
+        let html=`<h3>统计报表</h3><div class="grid-2"><div class="card"><h4>卡片统计</h4>总卡数:${stats.total}<br>正常:${stats.normal}<br>挂失:${stats.loss}<br>注销:${stats.cancel}<br>异常:${stats.abnormal}</div>
+        <div class="card"><h4>空余额/休眠卡片</h4>空余额卡片:${inactive.zeroBalanceCount}<br>长期未使用(>90天):${inactive.inactiveCount}</div>
+        <div class="card"><h4>高频消费商户排行</h4><ul>${top.map(t=>`<li>${t.merchant}: ${t.total}元</li>`).join('')}</ul></div></div>`;
+        document.getElementById('moduleStatistics').innerHTML=html;
+        }
+        async function loadConfig(){
+        let configs=await apiFetch('/api/config');
+        let html='<h3>系统配置</h3><table border="1"><thead><tr><th>参数</th><th>当前值</th><th>描述</th><th>操作</th></tr></thead><tbody>';
+        configs.forEach(c=>{
+        html+=`<tr><td>${c.key}</td><td><input id="cfg_${c.key}" value="${c.value}"></td><td>${c.desc}</td><td><button onclick="updateConfig('${c.key}')">保存</button></td></tr>`;
+        });
+        html+='</tbody></table>';
+        document.getElementById('moduleConfig').innerHTML=html;
+        }
+        window.updateConfig=async function(key){
+        let value=document.getElementById(`cfg_${key}`).value;
+        let res=await apiFetch('/api/config',{method:'POST',body:JSON.stringify({key,value,operator:currentUser})});
+        alert(res.message||res.error);
+        };
+        async function loadBackup(){
+        let html=`<h3>数据库备份</h3><div class="flex-row"><input id="backupPath" placeholder="备份文件名" value="backup.sql"><button onclick="doBackup()">立即备份</button></div><div id="backupResult"></div>`;
+        document.getElementById('moduleBackup').innerHTML=html;
+        }
+        window.doBackup=async function(){
+        let path=document.getElementById('backupPath').value;
+        let res=await apiFetch('/api/backup',{method:'POST',body:JSON.stringify({path,operator:currentUser})});
+        document.getElementById('backupResult').innerHTML=`<div class="${res.error?'error':'success'}">${res.message||res.error}</div>`;
+        };
+    </script>
+</body>
+</html>
